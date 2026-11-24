@@ -1,0 +1,263 @@
+#include <iostream>
+#include <cstring>
+
+using namespace std;
+
+class SSO {
+    char small[14];
+    char* big;
+    int size;
+    int cap;
+    bool onHeap;
+
+    void clear() {
+        if (onHeap) {
+            delete[] big;
+        }
+        big = nullptr;
+        onHeap = false;
+    }
+
+    void set(const char* text) {
+        clear();
+        size = strlen(text);
+        if (size < 14) {
+            strcpy(small, text);
+            cap = 14;
+            onHeap = false;
+        } else {
+            big = new char[size + 1];
+            strcpy(big, text);
+            cap = size;
+            onHeap = true;
+        }
+    }
+
+    const char* data() const {
+        if (onHeap) {
+            return big;
+        }
+        return small;
+    }
+
+public:
+    SSO() {
+        big = nullptr;
+        onHeap = false;
+        set("");
+    }
+
+    SSO(const char* text) {
+        big = nullptr;
+        onHeap = false;
+        if (text == nullptr) {
+            text = "";
+        }
+        set(text);
+    }
+
+    SSO(const SSO& other) {
+        big = nullptr;
+        onHeap = false;
+        set(other.data());
+    }
+
+    ~SSO() {
+        clear();
+    }
+
+    SSO& operator=(const SSO& other) {
+        if (this != &other) {
+            set(other.data());
+        }
+        return *this;
+    }
+
+    SSO& operator+(const char* text) {
+        if (text == nullptr) {
+            return *this;
+        }
+        int newSize = size + strlen(text);
+        char* joined = new char[newSize + 1];
+        strcpy(joined, data());
+        strcat(joined, text);
+        set(joined);
+        delete[] joined;
+        return *this;
+    }
+
+    char& operator[](int i) {
+        if (onHeap) {
+            return big[i];
+        }
+        return small[i];
+    }
+
+    int getSize() const {
+        return size;
+    }
+
+    int getCap() const {
+        return cap;
+    }
+};
+
+void show(const char* label, SSO& s) {
+    cout << label << ": size=" << s.getSize() << " cap=" << s.getCap() << " chars=";
+    for (int i = 0; i < s.getSize(); i++) {
+        cout << s[i];
+    }
+    cout << "\n";
+}
+
+int main() {
+    SSO s("a");
+    SSO s1("aaaaaaaaaaaaaa");
+    cout << sizeof(s) << " " << sizeof(s1) << "\n";
+
+    cout << "--- Constructors ---\n";
+    SSO short_str("hello");
+    SSO long_str("this is a longer string for heap storage");
+    show("short_str", short_str);
+    show("long_str", long_str);
+
+    cout << "\n--- operator[] ---\n";
+    short_str[0] = 'H';
+    long_str[0] = 'T';
+    show("short_str", short_str);
+    show("long_str", long_str);
+
+    cout << "\n--- Copy Constructor ---\n";
+    SSO copy_short(short_str);
+    SSO copy_long(long_str);
+    show("copy_short", copy_short);
+    show("copy_long", copy_long);
+
+    cout << "\n--- operator= ---\n";
+    SSO assigned;
+    assigned = short_str;
+    show("assigned from short", assigned);
+    assigned = long_str;
+    show("assigned from long", assigned);
+    assigned = assigned;
+    show("self-assigned", assigned);
+
+    cout << "\n--- operator+ ---\n";
+    SSO plus_short("abc");
+    plus_short + "def";
+    show("abc + def", plus_short);
+    SSO grow_to_heap("short");
+    grow_to_heap + " now growing past local capacity";
+    show("grow to heap", grow_to_heap);
+    SSO plus_long("initial heap string");
+    plus_long + " + appended text";
+    show("heap + text", plus_long);
+
+    cout << "\n--- Boundary lengths ---\n";
+    SSO def_empty;
+    SSO lit_empty("");
+    SSO len_1("a");
+    SSO len_13("1234567890123");
+    SSO len_14("12345678901234");
+    SSO long_a("alpha_long_string_01");
+    SSO long_b("beta_second_long_string_02");
+    show("def_empty", def_empty);
+    show("lit_empty", lit_empty);
+    show("len_1", len_1);
+    show("len_13", len_13);
+    show("len_14", len_14);
+    show("long_a", long_a);
+    show("long_b", long_b);
+
+    cout << "\n--- More copies ---\n";
+    SSO c_empty(lit_empty);
+    SSO c_short(len_1);
+    SSO c_long(long_a);
+    show("c_empty", c_empty);
+    show("c_short", c_short);
+    show("c_long", c_long);
+
+    cout << "\n--- More assignments ---\n";
+    SSO assign_target("start_short");
+    assign_target = lit_empty;
+    show("short <- empty", assign_target);
+    assign_target = long_a;
+    show("empty <- long_a", assign_target);
+    assign_target = len_13;
+    show("long_a <- len_13", assign_target);
+    assign_target = long_b;
+    show("len_13 <- long_b", assign_target);
+    assign_target = assign_target;
+    show("self-assign long", assign_target);
+    SSO self_short("short_self");
+    self_short = self_short;
+    show("self-assign short", self_short);
+    SSO self_empty("");
+    self_empty = self_empty;
+    show("self-assign empty", self_empty);
+
+    cout << "\n--- SHORT + SHORT ---\n";
+    SSO ss_stay("hi");
+    ss_stay + "_there";
+    show("stay short", ss_stay);
+    SSO ss_edge13("1234567");
+    ss_edge13 + "890123";
+    show("exactly 13", ss_edge13);
+    SSO ss_grow("short_part");
+    ss_grow + "_plus_more_chars";
+    show("grow to heap", ss_grow);
+
+    cout << "\n--- SHORT + LONG ---\n";
+    SSO sl1("tiny_");
+    sl1 + "and_now_a_very_long_tail_string";
+    show("short + long literal", sl1);
+    SSO sl2("prefix:");
+    char long_buf[64];
+    strcpy(long_buf, "appended_long_segment_12345");
+    sl2 + long_buf;
+    show("short + long_buf", sl2);
+
+    cout << "\n--- LONG + LONG ---\n";
+    SSO ll("first_long_segment_AAAA_");
+    ll + "second_long_segment_BBBB_12345";
+    show("long + long", ll);
+    ll + "_third_segment_CCCC";
+    show("+ third", ll);
+
+    cout << "\n--- LONG + SHORT ---\n";
+    SSO ls("base_long_string_for_testing");
+    ls + "_short";
+    show("long + short", ls);
+    ls + "!";
+    show("+ !", ls);
+
+    cout << "\n--- EMPTY ---\n";
+    SSO e_plus_s("");
+    e_plus_s + "hello";
+    show("empty + short", e_plus_s);
+    SSO e_plus_l("");
+    e_plus_l + "starting_from_empty_to_long_string";
+    show("empty + long", e_plus_l);
+    SSO s_plus_e("abc");
+    s_plus_e + "";
+    show("short + empty", s_plus_e);
+    SSO l_plus_e("long_string_before_empty_append");
+    l_plus_e + "";
+    show("long + empty", l_plus_e);
+    SSO e_plus_e("");
+    e_plus_e + "";
+    show("empty + empty", e_plus_e);
+
+    cout << "\n--- operator[] changes ---\n";
+    SSO m_short("abcdef");
+    m_short[0] = 'X';
+    m_short[5] = 'Z';
+    show("mutated short", m_short);
+    SSO m_long("0123456789_abcdefghij");
+    m_long[0] = '9';
+    m_long[10] = '_';
+    m_long[11] = 'A';
+    show("mutated long", m_long);
+
+    return 0;
+}
